@@ -1,0 +1,4 @@
+#!/bin/sh
+
+echo "Starting busybox-httpd server..."
+/usr/sbin/httpd -p 80 -h /www

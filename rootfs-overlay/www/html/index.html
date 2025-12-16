@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Traffic Light</title>
+  <style>
+    .traffic-light {
+      width: 100px;
+      height: 300px;
+      border: 1px solid black;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-around;
+      background-color: #333;
+      padding: 10px;
+      border-radius: 10px;
+    }
+    .light {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    .red {
+      background-color: lightcoral;
+    }
+    .yellow {
+      background-color: rgb(242, 242, 167);
+    }
+    .green {
+      background-color: lightgreen;
+    }
+  </style>
+</head>
+<body>
+  <div class="traffic-light">
+    <div class="light red" id="red" onclick="changeLight('red')"></div>
+    <div class="light yellow" id="yellow" onclick="changeLight('yellow')"></div>
+    <div class="light green" id="green" onclick="changeLight('green')"></div>
+  </div>
+
+  <script>
+    const blink_n = 6;
+    const blink_duration = 500;
+    const total_ms = blink_n * blink_duration;
+
+    let blinkInterval = null;
+    let isBlinking = false;
+    let currentColor = null;
+
+    function sendCommandToOx64(color) {
+      fetch("/cgi-bin/" + color + ".sh")
+        .then(res => res.text())
+        .then(txt => console.log("OX64 says:", txt))
+        .catch(err => console.error("Connection error:", err));
+    }
+
+    function clearBlink() {
+      if (blinkInterval) {
+        clearInterval(blinkInterval);
+        blinkInterval = null;
+      }
+      isBlinking = false;
+    }
+
+    function blinkLight(blinkCount = -1) {
+      clearBlink();
+
+      const element = document.getElementById('yellow');
+      const onColor = 'yellow';
+      const offColor = 'rgb(242, 242, 167)';
+      let isOn = false;
+      let count = 0;
+
+      isBlinking = true;
+
+      blinkInterval = setInterval(() => {
+        element.style.backgroundColor = isOn ? offColor : onColor;
+        isOn = !isOn;
+        count++;
+
+        if (blinkCount !== -1 && count >= blinkCount) {
+          clearBlink();
+          element.style.backgroundColor = offColor;
+        }
+      }, blink_duration);
+    }
+
+    function setColor(color) {
+      // Reset all colors
+      document.getElementById('red').style.backgroundColor = 'lightcoral';
+      document.getElementById('yellow').style.backgroundColor = 'rgb(242, 242, 167)';
+      document.getElementById('green').style.backgroundColor = 'lightgreen';
+
+      // Apply selected color
+      if (color === 'red') {
+        document.getElementById('red').style.backgroundColor = 'red';
+      } else if (color === 'yellow') {
+        document.getElementById('yellow').style.backgroundColor = 'yellow';
+      } else if (color === 'green') {
+        document.getElementById('green').style.backgroundColor = 'green';
+      }
+
+      currentColor = color;
+      sendCommandToOx64(color);
+    }
+
+    function changeLight(targetColor) {
+      if (targetColor === currentColor) return;
+
+      // Ночной режим: нажали только на жёлтый
+      if (targetColor === 'yellow' && currentColor !== 'red' && currentColor !== 'green') {
+        blinkLight(); // бесконечно
+        currentColor = 'yellow';
+        sendCommandToOx64('yellow');
+        return;
+      }
+
+      // Переключение красный <-> зелёный с миганием жёлтого
+      if ((currentColor === 'red' && targetColor === 'green') ||
+          (currentColor === 'green' && targetColor === 'red')) {
+        blinkLight(blink_n);
+        sendCommandToOx64('yellowswitch');
+
+        setTimeout(() => {
+          setColor(targetColor);
+        }, total_ms);
+        return;
+      }
+
+      // Всё остальное — прямое переключение цвета
+      clearBlink();
+      setColor(targetColor);
+    }
+  window.onload = () => {
+    setColor('red');
+  };
+  </script>
+</body>
+</html>
